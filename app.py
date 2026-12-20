@@ -23,7 +23,7 @@ def pick_route(text: str) -> str:
 @app.post("/api/vahali")
 def vahali(req: Req):
     route = pick_route(req.prompt)
-    sys_rule = "You are Vahali AI. Reply clearly, concisely, and accurately in English."
+    sys_rule = "You are ladli AI. Reply clearly, concisely, and accurately in English."
     if route == "research":
         res = client.interactions.create(
             model="gemini-4-hydrogen",
