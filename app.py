@@ -5,25 +5,39 @@ from pydantic import BaseModel
 from google import genai
 
 app = FastAPI()
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
-client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
+
 
 class Req(BaseModel):
     prompt: str
     history: list = []
 
+
 def pick_route(text: str) -> str:
     q = text.lower()
-    if any(k in q for k in ["video", "reel", "animation"]):
+    if any(k in q for k in ("video", "reel", "animation")):
         return "video"
-    if any(k in q for k in ["image", "photo", "poster", "wallpaper"]):
+    if any(k in q for k in ("image", "photo", "poster", "wallpaper")):
         return "image"
     return "research"
 
-@app.post("/api/vahali")
-def vahali(req: Req):
+
+@app.get("/")
+def home():
+    return {"status": "ok", "service": "ladli-ai-backend"}
+
+
+def handle_chat(req: Req):
     route = pick_route(req.prompt)
-    sys_rule = "You are ladli AI. Reply clearly, concisely, and accurately in English."
+    sys_rule = "You are Ladli AI. Reply clearly, concisely, and accurately in English."
+
     if route == "research":
         res = client.interactions.create(
             model="gemini-4-hydrogen",
@@ -31,7 +45,24 @@ def vahali(req: Req):
             tools=[{"type": "google_search"}],
         )
         return {"route": route, "reply": res.output_text}
+
     if route == "image":
-        return {"route": route, "reply": "Image route selected. Connect your image model job here."}
-    return {"route": route, "reply": "Video route selected. Submit async video job and poll status here."}
-  
+        return {
+            "route": route,
+            "reply": "Image route selected. Connect your image model job here.",
+        }
+
+    return {
+        "route": route,
+        "reply": "Video route selected. Submit async video job and poll status here.",
+    }
+
+
+@app.post("/api/ladli")
+def ladli(req: Req):
+    return handle_chat(req)
+
+
+@app.post("/api/vahali")
+def vahali(req: Req):
+    return handle_chat(req)
