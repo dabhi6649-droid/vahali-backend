@@ -23,8 +23,11 @@ def chat():
  msg = (data.get("message") or data.get("prompt") or "").strip()
  if not msg:
   return jsonify({"error": "empty message"}), 400
- r = client.models.generate_content(model="gemini-2.5-flash", contents=msg)
- return jsonify({"reply": r.text or ""})
+ try:
+  r = client.models.generate_content(model="gemini-3.5-flash-lite", contents=msg)
+  return jsonify({"reply": r.text or ""})
+ except Exception as e:
+  return jsonify({"error": str(e)}), 500
 if __name__ == "__main__":
  app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
-    
+ 
