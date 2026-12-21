@@ -1,4 +1,3 @@
-fastapi
-uvicorn
-pydantic
+flask
 google-genai
+gunicorn
