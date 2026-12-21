@@ -1,68 +1,30 @@
 import os
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from flask import Flask, request, jsonify
 from google import genai
-
-app = FastAPI()
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
+app = Flask(__name__)
 client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
-
-
-class Req(BaseModel):
-    prompt: str
-    history: list = []
-
-
-def pick_route(text: str) -> str:
-    q = text.lower()
-    if any(k in q for k in ("video", "reel", "animation")):
-        return "video"
-    if any(k in q for k in ("image", "photo", "poster", "wallpaper")):
-        return "image"
-    return "research"
-
-
-@app.get("/")
+@app.after_request
+def cors(resp):
+ resp.headers["Access-Control-Allow-Origin"] = "*"
+ resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
+ resp.headers["Access-Control-Allow-Methods"] = "POST, OPTIONS"
+ return resp
+@app.route("/")
 def home():
-    return {"status": "ok", "service": "ladli-ai-backend"}
-
-
-def handle_chat(req: Req):
-    route = pick_route(req.prompt)
-    sys_rule = "You are Ladli AI. Reply clearly, concisely, and accurately in English."
-
-    if route == "research":
-        res = client.interactions.create(
-            model="gemini-4-hydrogen",
-            input=f"{sys_rule}\nUser: {req.prompt}",
-            tools=[{"type": "google_search"}],
-        )
-        return {"route": route, "reply": res.output_text}
-
-    if route == "image":
-        return {
-            "route": route,
-            "reply": "Image route selected. Connect your image model job here.",
-        }
-
-    return {
-        "route": route,
-        "reply": "Video route selected. Submit async video job and poll status here.",
-    }
-
-
-@app.post("/api/ladli")
-def ladli(req: Req):
-    return handle_chat(req)
-
-
-@app.post("/api/vahali")
-def vahali(req: Req):
-    return handle_chat(req)
+ return "Hello World"
+@app.route("/api/ladli", methods=["POST", "OPTIONS"])
+@app.route("/api/vahali", methods=["POST", "OPTIONS"])
+@app.route("/chat", methods=["POST", "OPTIONS"])
+@app.route("/api/chat", methods=["POST", "OPTIONS"])
+def chat():
+ if request.method == "OPTIONS":
+  return ("", 204)
+ data = request.get_json(silent=True) or {}
+ msg = (data.get("message") or data.get("prompt") or "").strip()
+ if not msg:
+  return jsonify({"error": "empty message"}), 400
+ r = client.models.generate_content(model="gemini-2.5-flash", contents=msg)
+ return jsonify({"reply": r.text or ""})
+if __name__ == "__main__":
+ app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
+    
